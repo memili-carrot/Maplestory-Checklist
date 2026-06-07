@@ -1,0 +1,989 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MapleStory Daily Quest Widget</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: rgba(15, 23, 42, 0.92);
+      --card-2: rgba(30, 41, 59, 0.78);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --line: rgba(148, 163, 184, 0.22);
+      --accent: #f59e0b;
+      --accent-2: #38bdf8;
+      --good: #22c55e;
+      --warn: #f97316;
+      --danger: #fb7185;
+      --shadow: 0 18px 45px rgba(0, 0, 0, 0.24);
+      --radius: 24px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(56, 189, 248, 0.26), transparent 34%),
+        radial-gradient(circle at bottom right, rgba(245, 158, 11, 0.22), transparent 35%),
+        var(--bg);
+      padding: 14px;
+    }
+
+    button, input { font: inherit; }
+
+    .widget {
+      width: min(100%, 520px);
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      backdrop-filter: blur(14px);
+    }
+
+    .top {
+      padding: 20px 20px 14px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .eyebrow {
+      margin: 0 0 5px;
+      color: var(--accent-2);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(22px, 5vw, 30px);
+      letter-spacing: -0.04em;
+      line-height: 1.05;
+    }
+
+    .date-line {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--line);
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 999px;
+      padding: 5px 9px;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .ring {
+      --progress: 0;
+      width: 92px;
+      height: 92px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle closest-side, #111827 72%, transparent 73% 100%),
+        conic-gradient(var(--accent) calc(var(--progress) * 1%), rgba(148, 163, 184, 0.18) 0);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      flex-shrink: 0;
+    }
+
+    .ring strong {
+      font-size: 24px;
+      letter-spacing: -0.04em;
+    }
+
+    .content { padding: 16px 20px 20px; }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat {
+      background: var(--card-2);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 12px;
+      min-width: 0;
+    }
+
+    .stat span {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      margin-bottom: 6px;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 18px;
+      letter-spacing: -0.03em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tasks {
+      display: grid;
+      gap: 10px;
+      margin: 0 0 14px;
+    }
+
+    .task {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 11px;
+      align-items: center;
+      width: 100%;
+      padding: 12px 13px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: rgba(30, 41, 59, 0.54);
+      cursor: pointer;
+      transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
+      user-select: none;
+    }
+
+    .task:hover { transform: translateY(-1px); background: rgba(30, 41, 59, 0.76); }
+    .task.done { border-color: rgba(34, 197, 94, 0.44); background: rgba(34, 197, 94, 0.10); }
+
+    .task input[type="checkbox"] {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .checkmark {
+      width: 24px;
+      height: 24px;
+      border-radius: 9px;
+      border: 2px solid rgba(148, 163, 184, 0.55);
+      display: grid;
+      place-items: center;
+      color: #0f172a;
+      background: rgba(15, 23, 42, 0.38);
+      transition: all 120ms ease;
+    }
+
+    .task.done .checkmark {
+      background: var(--good);
+      border-color: var(--good);
+    }
+
+    .task.done .checkmark::after {
+      content: "✓";
+      font-weight: 900;
+      font-size: 15px;
+    }
+
+    .task-name {
+      font-size: 15px;
+      line-height: 1.35;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .task.done .task-name {
+      text-decoration: line-through;
+      color: rgba(248, 250, 252, 0.72);
+    }
+
+    .mini-count {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .empty {
+      border: 1px dashed rgba(148, 163, 184, 0.35);
+      border-radius: 18px;
+      padding: 18px;
+      color: var(--muted);
+      text-align: center;
+      background: rgba(15, 23, 42, 0.36);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .btn {
+      border: 1px solid var(--line);
+      background: rgba(248, 250, 252, 0.08);
+      color: var(--text);
+      border-radius: 16px;
+      padding: 11px 12px;
+      cursor: pointer;
+      transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
+      min-height: 42px;
+    }
+
+    .btn:hover { transform: translateY(-1px); background: rgba(248, 250, 252, 0.13); }
+    .btn.primary { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.45); }
+    .btn.danger { color: #fecdd3; border-color: rgba(251, 113, 133, 0.38); }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 18px 0 10px;
+    }
+
+    .section-title h2 {
+      margin: 0;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+    }
+
+    .section-title span {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .history {
+      display: grid;
+      gap: 8px;
+    }
+
+    .history-row {
+      display: grid;
+      grid-template-columns: 74px 1fr 50px;
+      gap: 10px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .bar {
+      height: 9px;
+      background: rgba(148, 163, 184, 0.18);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar > i {
+      display: block;
+      height: 100%;
+      width: 0;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--accent-2), var(--good));
+    }
+
+    .history-row.all .bar > i { background: linear-gradient(90deg, var(--good), var(--accent)); }
+
+    details {
+      margin-top: 18px;
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+    }
+
+    summary {
+      cursor: pointer;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .settings {
+      margin-top: 13px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .add-row, .import-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+
+    .text-input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.62);
+      color: var(--text);
+      padding: 10px 12px;
+      outline: none;
+    }
+
+    .text-input:focus { border-color: rgba(56, 189, 248, 0.62); }
+
+    .manage-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .manage-item {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 8px;
+      align-items: center;
+      padding: 9px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.34);
+    }
+
+    .switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: rgba(248, 250, 252, 0.07);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .settings-actions {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%) translateY(20px);
+      opacity: 0;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--line);
+      color: var(--text);
+      padding: 10px 13px;
+      border-radius: 999px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+      font-size: 13px;
+      transition: all 180ms ease;
+      white-space: nowrap;
+      max-width: calc(100% - 24px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 430px) {
+      body { padding: 10px; }
+      .top { grid-template-columns: 1fr; }
+      .ring { width: 86px; height: 86px; justify-self: start; }
+      .summary { grid-template-columns: 1fr; }
+      .actions, .settings-actions { grid-template-columns: 1fr; }
+      .history-row { grid-template-columns: 68px 1fr 44px; }
+      .add-row, .import-row { grid-template-columns: 1fr; }
+      .manage-item { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="widget" aria-label="메이플스토리 일일 퀘스트 체크 위젯">
+    <section class="top">
+      <div>
+        <p class="eyebrow">MapleStory Daily</p>
+        <h1>오늘의 일퀘</h1>
+        <div class="date-line">
+          <span class="pill" id="dateLabel">-</span>
+          <span class="pill" id="resetLabel">초기화까지 -</span>
+        </div>
+      </div>
+      <div class="ring" id="progressRing" aria-label="오늘 진행률">
+        <strong id="progressText">0%</strong>
+      </div>
+    </section>
+
+    <section class="content">
+      <div class="summary">
+        <div class="stat"><span>오늘 완료</span><strong id="doneStat">0 / 0</strong></div>
+        <div class="stat"><span>최근 7일 완료</span><strong id="weekStat">0일</strong></div>
+        <div class="stat"><span>연속 완료</span><strong id="streakStat">0일</strong></div>
+      </div>
+
+      <div class="tasks" id="taskList"></div>
+
+      <div class="actions">
+        <button class="btn primary" id="completeAllBtn" type="button">오늘 전체 완료</button>
+        <button class="btn" id="resetTodayBtn" type="button">오늘 체크 초기화</button>
+      </div>
+
+      <div class="section-title">
+        <h2>최근 기록</h2>
+        <span>한국 시간 기준</span>
+      </div>
+      <div class="history" id="historyList"></div>
+
+      <details>
+        <summary>퀘스트 목록 관리 · 백업</summary>
+        <div class="settings">
+          <div class="add-row">
+            <input class="text-input" id="newTaskInput" type="text" maxlength="40" placeholder="추가할 일퀘 이름" />
+            <button class="btn primary" id="addTaskBtn" type="button">추가</button>
+          </div>
+
+          <div class="manage-list" id="manageList"></div>
+
+          <div class="settings-actions">
+            <button class="btn" id="exportBtn" type="button">기록 내보내기</button>
+            <button class="btn" id="importBtn" type="button">기록 불러오기</button>
+            <button class="btn" id="defaultsBtn" type="button">기본 목록 복구</button>
+            <button class="btn danger" id="clearAllBtn" type="button">기록 전체 삭제</button>
+          </div>
+          <input id="importFile" type="file" accept="application/json" hidden />
+          <p class="hint">체크 기록은 이 위젯을 여는 브라우저에 저장됩니다. 다른 기기와 자동 동기화되지는 않으므로, 필요하면 내보내기로 백업하세요.</p>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const STORE_KEY = "maple-daily-widget-v1";
+
+      const defaultTasks = () => [
+        { id: cryptoId(), name: "심볼 일퀘", enabled: true },
+        { id: cryptoId(), name: "몬스터파크", enabled: true },
+        { id: cryptoId(), name: "데일리 기프트", enabled: true },
+        { id: cryptoId(), name: "일일 보스", enabled: true },
+        { id: cryptoId(), name: "길드 출석", enabled: true },
+        { id: cryptoId(), name: "유니온/링크 확인", enabled: true },
+        { id: cryptoId(), name: "이벤트 일퀘", enabled: true }
+      ];
+
+      let state = loadState();
+      let todayKey = getKstDateKey();
+
+      const $ = (id) => document.getElementById(id);
+      const el = {
+        dateLabel: $("dateLabel"),
+        resetLabel: $("resetLabel"),
+        progressRing: $("progressRing"),
+        progressText: $("progressText"),
+        doneStat: $("doneStat"),
+        weekStat: $("weekStat"),
+        streakStat: $("streakStat"),
+        taskList: $("taskList"),
+        historyList: $("historyList"),
+        completeAllBtn: $("completeAllBtn"),
+        resetTodayBtn: $("resetTodayBtn"),
+        newTaskInput: $("newTaskInput"),
+        addTaskBtn: $("addTaskBtn"),
+        manageList: $("manageList"),
+        exportBtn: $("exportBtn"),
+        importBtn: $("importBtn"),
+        importFile: $("importFile"),
+        defaultsBtn: $("defaultsBtn"),
+        clearAllBtn: $("clearAllBtn"),
+        toast: $("toast")
+      };
+
+      ensureDay(todayKey);
+      render();
+      tickClock();
+
+      el.completeAllBtn.addEventListener("click", () => {
+        const day = ensureDay(todayKey);
+        const ids = day.taskSnapshot.map(task => task.id);
+        ids.forEach(id => day.checked[id] = true);
+        updateCompletion(day);
+        saveState();
+        render();
+        toast("오늘 일퀘 전체 완료로 표시했습니다.");
+      });
+
+      el.resetTodayBtn.addEventListener("click", () => {
+        const day = ensureDay(todayKey);
+        day.checked = {};
+        day.completedAt = null;
+        day.updatedAt = new Date().toISOString();
+        saveState();
+        render();
+        toast("오늘 체크만 초기화했습니다.");
+      });
+
+      el.addTaskBtn.addEventListener("click", addTaskFromInput);
+      el.newTaskInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") addTaskFromInput();
+      });
+
+      el.exportBtn.addEventListener("click", exportBackup);
+      el.importBtn.addEventListener("click", () => el.importFile.click());
+      el.importFile.addEventListener("change", importBackup);
+
+      el.defaultsBtn.addEventListener("click", () => {
+        if (!confirm("퀘스트 목록을 기본값으로 복구할까요? 기존 기록은 유지되지만 오늘 체크는 새 목록 기준으로 다시 계산됩니다.")) return;
+        state.tasks = defaultTasks();
+        ensureDay(todayKey, true);
+        saveState();
+        render();
+        toast("기본 목록으로 복구했습니다.");
+      });
+
+      el.clearAllBtn.addEventListener("click", () => {
+        if (!confirm("모든 체크 기록과 목록을 삭제하고 처음 상태로 되돌릴까요?")) return;
+        localStorage.removeItem(STORE_KEY);
+        state = loadState();
+        todayKey = getKstDateKey();
+        ensureDay(todayKey, true);
+        saveState();
+        render();
+        toast("전체 데이터를 초기화했습니다.");
+      });
+
+      setInterval(() => {
+        const nextKey = getKstDateKey();
+        if (nextKey !== todayKey) {
+          todayKey = nextKey;
+          ensureDay(todayKey, true);
+          saveState();
+          render();
+          toast("새 날짜가 되어 오늘 체크가 초기화되었습니다.");
+        }
+        tickClock();
+      }, 1000);
+
+      function cryptoId() {
+        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+        return "task-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORE_KEY);
+          if (!raw) throw new Error("empty");
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed.tasks) || !parsed.days || typeof parsed.days !== "object") {
+            throw new Error("invalid shape");
+          }
+          parsed.tasks = parsed.tasks.map(task => ({
+            id: String(task.id || cryptoId()),
+            name: String(task.name || "이름 없는 일퀘").slice(0, 40),
+            enabled: task.enabled !== false
+          }));
+          parsed.days = parsed.days || {};
+          parsed.version = 1;
+          return parsed;
+        } catch (_) {
+          return { version: 1, tasks: defaultTasks(), days: {} };
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORE_KEY, JSON.stringify(state));
+        } catch (error) {
+          console.error(error);
+          toast("저장 공간이 부족해 저장하지 못했습니다.");
+        }
+      }
+
+      function getKstParts(date = new Date()) {
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZone: "Asia/Seoul",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false
+        }).formatToParts(date).reduce((acc, part) => {
+          if (part.type !== "literal") acc[part.type] = part.value;
+          return acc;
+        }, {});
+
+        return {
+          year: Number(parts.year),
+          month: Number(parts.month),
+          day: Number(parts.day),
+          hour: Number(parts.hour),
+          minute: Number(parts.minute),
+          second: Number(parts.second)
+        };
+      }
+
+      function getKstDateKey(date = new Date()) {
+        const p = getKstParts(date);
+        return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+      }
+
+      function kstKeyToDate(key) {
+        const [year, month, day] = key.split("-").map(Number);
+        return new Date(Date.UTC(year, month - 1, day, -9, 0, 0, 0));
+      }
+
+      function shiftKstKey(key, amount) {
+        const [year, month, day] = key.split("-").map(Number);
+        return getKstDateKey(new Date(Date.UTC(year, month - 1, day + amount, -9, 0, 0, 0)));
+      }
+
+      function formatKstDate(key, options = {}) {
+        return kstKeyToDate(key).toLocaleDateString("ko-KR", {
+          timeZone: "Asia/Seoul",
+          month: "2-digit",
+          day: "2-digit",
+          weekday: "short",
+          ...options
+        });
+      }
+
+      function nextKstMidnightMs() {
+        const p = getKstParts();
+        return Date.UTC(p.year, p.month - 1, p.day + 1, -9, 0, 0, 0);
+      }
+
+      function getActiveTasks() {
+        return state.tasks.filter(task => task.enabled !== false);
+      }
+
+      function snapshotFromTasks() {
+        return getActiveTasks().map(task => ({ id: task.id, name: task.name }));
+      }
+
+      function ensureDay(key, forceSnapshot = false) {
+        if (!state.days) state.days = {};
+        if (!state.days[key]) {
+          state.days[key] = {
+            checked: {},
+            taskSnapshot: snapshotFromTasks(),
+            createdAt: new Date().toISOString(),
+            updatedAt: null,
+            completedAt: null
+          };
+        }
+
+        const day = state.days[key];
+        if (!day.checked || typeof day.checked !== "object") day.checked = {};
+        if (!Array.isArray(day.taskSnapshot) || key === todayKey || forceSnapshot) {
+          day.taskSnapshot = snapshotFromTasks();
+        }
+        const valid = new Set(day.taskSnapshot.map(task => task.id));
+        Object.keys(day.checked).forEach(id => {
+          if (!valid.has(id)) delete day.checked[id];
+        });
+        updateCompletion(day, false);
+        return day;
+      }
+
+      function updateCompletion(day, touch = true) {
+        const total = day.taskSnapshot.length;
+        const done = day.taskSnapshot.filter(task => day.checked[task.id]).length;
+        if (total > 0 && done === total) {
+          if (!day.completedAt) day.completedAt = new Date().toISOString();
+        } else {
+          day.completedAt = null;
+        }
+        if (touch) day.updatedAt = new Date().toISOString();
+        return { total, done, percent: total ? Math.round((done / total) * 100) : 0, allDone: total > 0 && done === total };
+      }
+
+      function getDayStats(key) {
+        const day = state.days[key];
+        if (!day) return { total: getActiveTasks().length, done: 0, percent: 0, allDone: false };
+        const snapshot = Array.isArray(day.taskSnapshot) ? day.taskSnapshot : snapshotFromTasks();
+        const total = snapshot.length;
+        const done = snapshot.filter(task => day.checked && day.checked[task.id]).length;
+        return { total, done, percent: total ? Math.round((done / total) * 100) : 0, allDone: total > 0 && done === total };
+      }
+
+      function render() {
+        ensureDay(todayKey);
+        const today = state.days[todayKey];
+        const stats = updateCompletion(today, false);
+        saveState();
+
+        el.dateLabel.textContent = formatKstDate(todayKey, { year: "numeric" });
+        el.progressRing.style.setProperty("--progress", stats.percent);
+        el.progressText.textContent = `${stats.percent}%`;
+        el.doneStat.textContent = `${stats.done} / ${stats.total}`;
+        el.weekStat.textContent = `${countCompletedDays(7)}일`;
+        el.streakStat.textContent = `${countStreak()}일`;
+
+        renderTasks(today);
+        renderHistory();
+        renderManageList();
+      }
+
+      function renderTasks(day) {
+        el.taskList.textContent = "";
+        const tasks = day.taskSnapshot;
+        if (!tasks.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = "등록된 일퀘가 없습니다. 아래 관리 메뉴에서 추가해 주세요.";
+          el.taskList.appendChild(empty);
+          return;
+        }
+
+        tasks.forEach((task, index) => {
+          const label = document.createElement("label");
+          label.className = "task" + (day.checked[task.id] ? " done" : "");
+
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = !!day.checked[task.id];
+          checkbox.addEventListener("change", () => {
+            day.checked[task.id] = checkbox.checked;
+            if (!checkbox.checked) delete day.checked[task.id];
+            updateCompletion(day);
+            saveState();
+            render();
+          });
+
+          const mark = document.createElement("span");
+          mark.className = "checkmark";
+          mark.setAttribute("aria-hidden", "true");
+
+          const name = document.createElement("span");
+          name.className = "task-name";
+          name.textContent = task.name;
+
+          const count = document.createElement("span");
+          count.className = "mini-count";
+          count.textContent = `${index + 1}/${tasks.length}`;
+
+          label.append(checkbox, mark, name, count);
+          el.taskList.appendChild(label);
+        });
+      }
+
+      function renderHistory() {
+        el.historyList.textContent = "";
+        for (let i = 0; i < 14; i++) {
+          const key = shiftKstKey(todayKey, -i);
+          const stats = getDayStats(key);
+          const row = document.createElement("div");
+          row.className = "history-row" + (stats.allDone ? " all" : "");
+
+          const date = document.createElement("span");
+          date.textContent = i === 0 ? "오늘" : formatKstDate(key).replace(/\.$/, "");
+
+          const bar = document.createElement("span");
+          bar.className = "bar";
+          const fill = document.createElement("i");
+          fill.style.width = `${stats.percent}%`;
+          bar.appendChild(fill);
+
+          const count = document.createElement("span");
+          count.textContent = `${stats.done}/${stats.total}`;
+
+          row.append(date, bar, count);
+          el.historyList.appendChild(row);
+        }
+      }
+
+      function renderManageList() {
+        el.manageList.textContent = "";
+        if (!state.tasks.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = "목록이 비어 있습니다.";
+          el.manageList.appendChild(empty);
+          return;
+        }
+
+        state.tasks.forEach(task => {
+          const row = document.createElement("div");
+          row.className = "manage-item";
+
+          const enabled = document.createElement("label");
+          enabled.className = "switch";
+          const check = document.createElement("input");
+          check.type = "checkbox";
+          check.checked = task.enabled !== false;
+          check.addEventListener("change", () => {
+            task.enabled = check.checked;
+            ensureDay(todayKey, true);
+            saveState();
+            render();
+          });
+          enabled.append(check, document.createTextNode("사용"));
+
+          const input = document.createElement("input");
+          input.className = "text-input";
+          input.type = "text";
+          input.maxLength = 40;
+          input.value = task.name;
+          input.addEventListener("change", () => {
+            const nextName = input.value.trim();
+            if (!nextName) {
+              input.value = task.name;
+              toast("이름은 비워둘 수 없습니다.");
+              return;
+            }
+            task.name = nextName.slice(0, 40);
+            ensureDay(todayKey, true);
+            saveState();
+            render();
+          });
+
+          const del = document.createElement("button");
+          del.className = "icon-btn";
+          del.type = "button";
+          del.title = "삭제";
+          del.textContent = "×";
+          del.addEventListener("click", () => {
+            if (!confirm(`'${task.name}' 항목을 삭제할까요? 과거 기록의 스냅샷은 남습니다.`)) return;
+            state.tasks = state.tasks.filter(item => item.id !== task.id);
+            ensureDay(todayKey, true);
+            saveState();
+            render();
+            toast("항목을 삭제했습니다.");
+          });
+
+          row.append(enabled, input, del);
+          el.manageList.appendChild(row);
+        });
+      }
+
+      function addTaskFromInput() {
+        const name = el.newTaskInput.value.trim();
+        if (!name) {
+          toast("추가할 일퀘 이름을 입력하세요.");
+          return;
+        }
+        state.tasks.push({ id: cryptoId(), name: name.slice(0, 40), enabled: true });
+        el.newTaskInput.value = "";
+        ensureDay(todayKey, true);
+        saveState();
+        render();
+        toast("일퀘를 추가했습니다.");
+      }
+
+      function countCompletedDays(days) {
+        let count = 0;
+        for (let i = 0; i < days; i++) {
+          const key = shiftKstKey(todayKey, -i);
+          if (getDayStats(key).allDone) count++;
+        }
+        return count;
+      }
+
+      function countStreak() {
+        let streak = 0;
+        for (let i = 0; i < 3650; i++) {
+          const key = shiftKstKey(todayKey, -i);
+          const stats = getDayStats(key);
+          if (!stats.allDone) break;
+          streak++;
+        }
+        return streak;
+      }
+
+      function tickClock() {
+        const remaining = Math.max(0, nextKstMidnightMs() - Date.now());
+        const hours = Math.floor(remaining / 3600000);
+        const minutes = Math.floor((remaining % 3600000) / 60000);
+        const seconds = Math.floor((remaining % 60000) / 1000);
+        el.resetLabel.textContent = `초기화까지 ${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+      }
+
+      function exportBackup() {
+        const data = JSON.stringify(state, null, 2);
+        const blob = new Blob([data], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `maple-daily-backup-${todayKey}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        toast("백업 파일을 만들었습니다.");
+      }
+
+      function importBackup(event) {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = "";
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const imported = JSON.parse(String(reader.result || ""));
+            if (!Array.isArray(imported.tasks) || !imported.days || typeof imported.days !== "object") {
+              throw new Error("invalid backup");
+            }
+            state = {
+              version: 1,
+              tasks: imported.tasks.map(task => ({
+                id: String(task.id || cryptoId()),
+                name: String(task.name || "이름 없는 일퀘").slice(0, 40),
+                enabled: task.enabled !== false
+              })),
+              days: imported.days
+            };
+            todayKey = getKstDateKey();
+            ensureDay(todayKey, true);
+            saveState();
+            render();
+            toast("백업을 불러왔습니다.");
+          } catch (error) {
+            console.error(error);
+            toast("백업 파일을 읽지 못했습니다.");
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function toast(message) {
+        el.toast.textContent = message;
+        el.toast.classList.add("show");
+        clearTimeout(toast.timer);
+        toast.timer = setTimeout(() => el.toast.classList.remove("show"), 1900);
+      }
+    })();
+  </script>
+</body>
+</html>
